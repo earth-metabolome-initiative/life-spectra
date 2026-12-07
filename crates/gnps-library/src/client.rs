@@ -98,6 +98,7 @@ impl Client {
     /// client setup failure.
     pub fn with_limits(base_url: &str, user_agent: &str, limits: Limits) -> Result<Self, Error> {
         let mut catalogue_url = Url::parse(base_url).map_err(|_| Error::InvalidBaseUrl)?;
+        append_path(&mut catalogue_url, &["api", "libraries"])?;
         if !matches!(catalogue_url.scheme(), "http" | "https")
             || catalogue_url.query().is_some()
             || catalogue_url.fragment().is_some()
@@ -106,11 +107,6 @@ impl Client {
         {
             return Err(Error::InvalidBaseUrl);
         }
-        catalogue_url
-            .path_segments_mut()
-            .map_err(|()| Error::InvalidBaseUrl)?
-            .pop_if_empty()
-            .extend(["api", "libraries"]);
         let http = reqwest::Client::builder()
             .user_agent(user_agent)
             .tls_backend_rustls()
@@ -151,7 +147,7 @@ impl Client {
             return Err(Error::InvalidLibraryName { name: name.clone() });
         }
         let mut url = self.catalogue_url.clone();
-        url.path_segments_mut().map_err(|()| Error::InvalidBaseUrl)?.extend([name.as_str(), "mgf"]);
+        append_path(&mut url, &[name.as_str(), "mgf"])?;
         self.get(&url, Some(name.as_str()), async |response| {
             crate::download::save(response, directory, library).await
         })
@@ -200,6 +196,19 @@ impl Client {
             backoff = (backoff * 2).min(MAX_RETRY_WAIT);
         }
     }
+}
+
+/// Appends encoded endpoint segments to a hierarchical base URL.
+///
+/// # Errors
+///
+/// Returns an error if the URL has an opaque path.
+fn append_path(url: &mut Url, segments: &[&str]) -> Result<(), Error> {
+    url.path_segments_mut()
+        .map_err(|()| Error::InvalidBaseUrl)?
+        .pop_if_empty()
+        .extend(segments.iter().copied());
+    Ok(())
 }
 
 /// Identifies failures that another request can recover from.

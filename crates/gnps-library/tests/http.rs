@@ -33,6 +33,12 @@ const FINGERPRINT: [u8; 32] = [
     0x7f, 0x2b, 0x2b, 0x44, 0x1f, 0x5b, 0x88, 0xdd, 0x16, 0x98, 0x73, 0x82, 0x7b, 0x80, 0x3f, 0x59,
 ];
 
+/// Independent fingerprint for the retry fixture with a long MGF title.
+const LONG_TITLE_FINGERPRINT: [u8; 32] = [
+    0xa1, 0xa5, 0x10, 0x16, 0x82, 0x66, 0x22, 0x18, 0xd3, 0xe0, 0x92, 0x14, 0xd1, 0x50, 0xde, 0xa6,
+    0xf1, 0xd5, 0x15, 0x3f, 0x43, 0x9b, 0x2e, 0x59, 0xf0, 0x3c, 0xd3, 0x60, 0x73, 0xfa, 0xb2, 0x45,
+];
+
 /// Exercises the same prefix handling used through HTTP reverse proxies.
 ///
 /// # Errors
@@ -81,6 +87,100 @@ fn library(catalogue: &Catalogue) -> Result<&Library, Error> {
     catalogue
         .get("LIBRARY")
         .ok_or_else(|| std::io::Error::other("mock catalogue omitted LIBRARY").into())
+}
+
+/// Rejects addresses that cannot identify an HTTP service endpoint.
+///
+/// # Panics
+///
+/// Panics if a malformed address, opaque URL or unsupported scheme is accepted.
+#[test]
+fn rejects_invalid_service_base_urls() {
+    for address in ["gnps.local", "mailto:library@example.org", "ftp://gnps.local"] {
+        assert!(
+            matches!(Client::new(address, USER_AGENT), Err(Error::InvalidBaseUrl)),
+            "rejected invalid service base URL {address}"
+        );
+    }
+}
+
+/// A name containing a parent path cannot escape the download directory.
+///
+/// # Errors
+///
+/// Returns an error if catalogue or filesystem setup fails.
+///
+/// # Panics
+///
+/// Panics if the client makes a request, writes a file or loses the rejected
+/// name.
+#[tokio::test]
+async fn rejects_unsafe_library_name_before_request() -> Result<(), Error> {
+    let catalogue: Catalogue = r#"[{
+        "name":"../outside", "type":"Standard", "data_source":"GNPS2",
+        "display_source":"GNPS2", "description":"Example", "spectra_count":1,
+        "imported_at":"2026-12-01T08:35:28Z"
+    }]"#
+    .parse()?;
+    let library = catalogue
+        .get("../outside")
+        .ok_or_else(|| std::io::Error::other("fixture catalogue omitted the unsafe name"))?;
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(MGF))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let client = client(&server, NonZeroU8::MIN)?;
+    let parent = tempfile::tempdir()?;
+    let destination = parent.path().join("downloads");
+    fs::create_dir(&destination)?;
+
+    assert!(
+        matches!(
+            client.download(library, &destination).await,
+            Err(Error::InvalidLibraryName { name }) if name == "../outside"
+        ),
+        "the unsafe name is rejected"
+    );
+    assert_eq!(fs::read_dir(&destination)?.count(), 0, "nothing was published");
+    assert!(!parent.path().join("outside.mgf").exists(), "no file escaped the directory");
+    Ok(())
+}
+
+/// Failed publication preserves an existing directory and removes the staged
+/// download.
+///
+/// # Errors
+///
+/// Returns an error if the catalogue or destination cannot be prepared.
+///
+/// # Panics
+///
+/// Panics if publication reports success, replaces the directory or leaks a
+/// file.
+#[tokio::test]
+async fn removes_staged_file_if_publication_is_blocked() -> Result<(), Error> {
+    let server = MockServer::start().await;
+    serve_catalogue(&server, 1).await;
+    download_route()
+        .respond_with(ResponseTemplate::new(200).set_body_string(MGF))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let client = client(&server, NonZeroU8::MIN)?;
+    let catalogue = client.catalogue().await?;
+    let directory = tempfile::tempdir()?;
+    let destination = directory.path().join("LIBRARY.mgf");
+    fs::create_dir(&destination)?;
+
+    assert!(
+        matches!(client.download(library(&catalogue)?, directory.path()).await, Err(Error::Io(_))),
+        "a directory at the destination blocks file publication"
+    );
+    assert!(destination.is_dir(), "the destination directory remains intact");
+    assert_eq!(fs::read_dir(directory.path())?.count(), 1, "no staged file remains");
+    Ok(())
 }
 
 /// Checks that callers can fetch, find and fingerprint a library using the same
@@ -334,8 +434,7 @@ async fn accept_mgf_request(listener: &TcpListener) -> Result<TcpStream, Error> 
     }
 }
 
-/// A retry discards the partial file and counts markers split across HTTP
-/// chunks.
+/// Keeps a long title and split markers intact after retrying a timed-out body.
 ///
 /// # Errors
 ///
@@ -370,7 +469,12 @@ async fn restarts_after_body_timeout_and_counts_split_markers() -> Result<(), Er
 
         let mut second = accept_mgf_request(&listener).await?;
         second.write_all(CHUNKED_HEADERS).await?;
-        for chunk in ["BEGIN I", "ONS\nTITLE=reference\n100 20\nEND ", "IONS\n"] {
+        for chunk in [
+            "BEGIN I",
+            "ONS\nTITLE=example with a library title",
+            " longer than a delimiter\n100 20\nEND ",
+            "IONS\n",
+        ] {
             second.write_all(format!("{:x}\r\n{chunk}\r\n", chunk.len()).as_bytes()).await?;
         }
         second.write_all(b"0\r\n\r\n").await?;
@@ -383,7 +487,7 @@ async fn restarts_after_body_timeout_and_counts_split_markers() -> Result<(), Er
     .await
     .map_err(std::io::Error::other)??;
     assert_eq!(download.record_count, 1, "markers spanning chunks pair correctly");
-    assert_eq!(download.sha256, FINGERPRINT, "failed body bytes were discarded");
+    assert_eq!(download.sha256, LONG_TITLE_FINGERPRINT, "long title and body bytes are intact");
     assert_eq!(fs::read_dir(directory.path())?.count(), 1, "the partial attempt left no file");
     Ok(())
 }

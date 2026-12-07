@@ -1,7 +1,7 @@
 //! Catalogue contracts using the GNPS2 response captured on 2026-12-07.
 //! The capture source was <https://library.gnps2.org/api/libraries>.
 
-use gnps_library::{Catalogue, Error, LibraryKind};
+use gnps_library::{Catalogue, Error, Library, LibraryKind};
 
 /// Shared across checks of the same captured response.
 const FIXTURE: &str = include_str!("fixtures/libraries.json");
@@ -135,4 +135,91 @@ fn rejects_duplicate_library_names() {
         matches!(document.parse::<Catalogue>(), Err(Error::DuplicateLibrary { name }) if name == "DUPLICATE"),
         "duplicate library identity is rejected"
     );
+}
+
+/// Keeps an unfamiliar kind when deserializing an owned JSON entry.
+///
+/// # Errors
+///
+/// Returns an error if the JSON entry cannot be deserialized.
+///
+/// # Panics
+///
+/// Panics if the unfamiliar kind's spelling is lost.
+#[test]
+fn preserves_kind_in_owned_json_entry() -> Result<(), Error> {
+    let entry: Library = serde_json::from_value(serde_json::json!({
+        "name": "FUTURE",
+        "type": "Community Curated",
+        "data_source": "GNPS2",
+        "display_source": "GNPS2",
+        "description": "Example",
+        "spectra_count": 2,
+        "imported_at": "2026-12-01T08:35:28Z"
+    }))?;
+    assert_eq!(
+        entry.kind,
+        LibraryKind::Other("Community Curated".to_owned()),
+        "preserved kind in an owned JSON entry"
+    );
+    Ok(())
+}
+
+/// Rejects a numeric kind with an error that identifies the expected field
+/// type.
+///
+/// # Panics
+///
+/// Panics if parsing accepts a numeric kind or the diagnostic omits the
+/// expectation.
+#[test]
+fn rejects_non_string_kind() {
+    let document = r#"[{
+        "name":"BROKEN", "type":42, "data_source":"GNPS2",
+        "display_source":"GNPS2", "description":"Example", "spectra_count":2,
+        "imported_at":"2026-12-01T08:35:28Z"
+    }]"#;
+    assert!(
+        matches!(
+            document.parse::<Catalogue>(),
+            Err(Error::CatalogueJson(error))
+                if error.is_data() && error.to_string().contains("expected a GNPS2 library kind")
+        ),
+        "the service kind must be a string"
+    );
+}
+
+/// Filters a mixed service catalogue and yields propagated names in lookup
+/// order.
+///
+/// # Errors
+///
+/// Returns an error if the captured catalogue cannot be parsed.
+///
+/// # Panics
+///
+/// Panics if the filter includes a wrong kind, drops an entry or changes the
+/// order.
+#[test]
+fn filters_catalogue_in_name_order() -> Result<(), Error> {
+    let catalogue: Catalogue = FIXTURE.parse()?;
+    let names: Vec<_> =
+        catalogue.by_kind(&LibraryKind::Propagated).map(|library| library.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "GNPS-CONJUGATED-METABOLOME-NEGATIVE",
+            "GNPS-CONJUGATED-METABOLOME-POSITIVE-PARTITION-1",
+            "GNPS-CONJUGATED-METABOLOME-POSITIVE-PARTITION-2",
+            "GNPS-CONJUGATED-METABOLOME-POSITIVE-PARTITION-3",
+            "GNPS-DRUG-ANALOG",
+            "GNPS-IIMN-PROPOGATED",
+            "GNPS-LIPID-MAPS-PARTIAL-SPECTRA-DB",
+            "GNPS-SUSPECTLIST",
+            "REFRAME-NEGATIVE-LIBRARY",
+            "REFRAME-POSITIVE-LIBRARY",
+        ],
+        "propagated libraries in name order"
+    );
+    Ok(())
 }

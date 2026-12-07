@@ -2,6 +2,10 @@
 resolver = "3"
 members = ["crates/gnps-library", "crates/wikidata-taxa", "crates/life-spectra"]
 
+[patch.crates-io]
+geometric-traits = { git = "https://github.com/earth-metabolome-initiative/geometric-traits", branch = "main" }
+smiles-rs = { git = "https://github.com/earth-metabolome-initiative/smiles-rs", branch = "main" }
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

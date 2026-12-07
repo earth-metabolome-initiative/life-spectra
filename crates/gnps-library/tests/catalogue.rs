@@ -28,7 +28,7 @@ fn parses_measured_catalogue() -> Result<(), Error> {
             library.display_source.as_str(),
             library.description.as_str(),
             library.spectra_count,
-            library.imported_at.to_rfc3339(),
+            library.imported_at.to_string(),
         )
     });
     assert_eq!(
@@ -40,7 +40,7 @@ fn parses_measured_catalogue() -> Result<(), Error> {
             "GNPS2",
             "A library of Oxylipins",
             75,
-            "2026-12-01T08:35:28+00:00".to_owned(),
+            "2026-12-01T08:35:28Z".to_owned(),
         )),
         "service metadata for CEMBIO_OXYLIPINS"
     );

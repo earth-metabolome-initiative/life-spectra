@@ -2,7 +2,7 @@
 
 use core::{convert::Infallible, fmt, str::FromStr};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, de::Visitor};
 
 use crate::Error;
@@ -103,7 +103,7 @@ pub struct Library {
     /// Number of spectra declared by GNPS2.
     pub spectra_count: u64,
     /// Import instant supplied by GNPS2, represented in UTC.
-    pub imported_at: DateTime<Utc>,
+    pub imported_at: Timestamp,
 }
 
 /// A validated GNPS2 catalogue with unique library names.

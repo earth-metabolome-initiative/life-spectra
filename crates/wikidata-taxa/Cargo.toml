@@ -1,0 +1,15 @@
+[package]
+name = "wikidata-taxa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Compound and taxon pairs with lineage from Wikidata"
+readme = "README.md"
+keywords = ["wikidata", "taxonomy", "natural-products"]
+categories = ["science"]
+
+[lints]
+workspace = true

@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/gnps-library", "crates/wikidata-taxa", "crates/life-spectra"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+repository = "https://github.com/earth-metabolome-initiative/life-spectra"
+authors = ["The Earth Metabolome Initiative"]
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+unused_must_use = "deny"
+unused_imports = "deny"
+unused_variables = "deny"
+unused_mut = "deny"
+unused_assignments = "deny"
+dead_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+missing_docs_in_private_items = "deny"
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+missing_safety_doc = "deny"
+must_use_candidate = "deny"
+let_underscore_must_use = "deny"
+return_self_not_must_use = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unwrap_in_result = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+undocumented_unsafe_blocks = "deny"
+wildcard_imports = "deny"
+enum_glob_use = "deny"
+large_types_passed_by_value = "deny"
+unnecessary_box_returns = "deny"
+redundant_pub_crate = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+cast_precision_loss = "warn"
+multiple_crate_versions = "allow"
+missing_assert_message = "deny"

@@ -1,0 +1,15 @@
+[package]
+name = "gnps-library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Catalogue, fingerprint, download and compare the GNPS spectral libraries"
+readme = "README.md"
+keywords = ["gnps", "mass-spectrometry", "spectral-library"]
+categories = ["science"]
+
+[lints]
+workspace = true

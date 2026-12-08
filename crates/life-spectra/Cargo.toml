@@ -1,0 +1,15 @@
+[package]
+name = "life-spectra"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Versioned datasets of GNPS library spectra labelled with the taxa their compounds occur in"
+readme = "README.md"
+keywords = ["gnps", "mass-spectrometry", "taxonomy", "natural-products"]
+categories = ["science"]
+
+[lints]
+workspace = true
